@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  faciltech-demo:
+    build: .
+    container_name: faciltech-demo
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./server/.wwebjs_auth:/app/server/.wwebjs_auth
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
