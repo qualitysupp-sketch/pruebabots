@@ -102,7 +102,7 @@ const safeSendMessage = async (chatId, content) => {
         const chat = await client.getChatById(chatId);
         console.log('Chat retrieved:', chat.id._serialized);
 
-        const result = await chat.sendMessage(content);
+        const result = await client.sendMessage(chatId, content);
         console.log('Message sent successfully!');
         return result;
     } catch (err) {
