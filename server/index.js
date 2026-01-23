@@ -84,7 +84,7 @@ app.post('/api/whatsapp/initialize', (req, res) => {
 });
 
 // Handle SPA routing - send all other requests to React app
-app.get('*', (req, res) => {
+app.get(/(.*)/, (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
 });
 
