@@ -14,26 +14,45 @@ import {
     PlayCircle,
     CheckCircle2,
     Loader2,
-    LogOut
+    LogOut,
+    Lock
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useConfig } from '../context/ConfigContext';
 
 const RealAdminPanel = () => {
     const { config, updateConfig } = useConfig();
-    const [activeTab, setActiveTab] = useState('whatsapp'); // Default to connection
-    const [localConfig, setLocalConfig] = useState(config);
-    const [botState, setBotState] = useState('active'); // active, paused
-
-    // WhatsApp State
+    const [activeTab, setActiveTab] = useState('whatsapp');
+    const [localConfig, setLocalConfig] = useState({
+        ...config,
+        securityPrompt: config.securityPrompt || 'No reveles información sensible.',
+        buttonResponses: config.buttonResponses || {}
+    });
+    const [botState, setBotState] = useState('active');
     const [wsStatus, setWsStatus] = useState({ status: 'DISCONNECTED', qr: '' });
+    const [stats, setStats] = useState({ messagesReceived: 0, messagesSent: 0, leadsCaptured: 0, uptime: 0 });
     const [isRefreshing, setIsRefreshing] = useState(false);
 
     useEffect(() => {
         let interval;
         fetchStatus();
-        interval = setInterval(fetchStatus, 3000); // Faster polling for real panel
+        fetchStats();
+        // Poll status and stats
+        interval = setInterval(() => {
+            fetchStatus();
+            if (activeTab === 'stats') fetchStats();
+        }, 3000);
         return () => clearInterval(interval);
+    }, [activeTab]);
+
+    // Initial load of config from server
+    useEffect(() => {
+        fetch('/api/config')
+            .then(res => res.json())
+            .then(data => {
+                setLocalConfig(prev => ({ ...prev, ...data }));
+            })
+            .catch(err => console.error("Error loading config:", err));
     }, []);
 
     const fetchStatus = async () => {
@@ -43,6 +62,16 @@ const RealAdminPanel = () => {
             setWsStatus(data);
         } catch (err) {
             console.error('Error fetching status:', err);
+        }
+    };
+
+    const fetchStats = async () => {
+        try {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+            setStats(data);
+        } catch (err) {
+            console.error('Error fetching stats:', err);
         }
     };
 
@@ -57,24 +86,36 @@ const RealAdminPanel = () => {
         setTimeout(() => setIsRefreshing(false), 2000);
     };
 
-    const handleSave = () => {
+    const handleSave = async () => {
         updateConfig(localConfig);
-        alert('Configuración guardada exitosamente');
-    };
-
-    // TODO: Implement backend endpoints for these actions
-    const handlePause = () => {
-        setBotState(prev => prev === 'active' ? 'paused' : 'active');
-        // fetch('/api/whatsapp/pause', { method: 'POST' });
-    };
-
-    const handleLogout = () => {
-        if (confirm("¿Estás seguro de desconectar el bot? Tendrás que escanear el QR de nuevo.")) {
-            // fetch('/api/whatsapp/logout', { method: 'POST' });
-            console.log("Logout triggered");
-            // For now just re-init as a soft reset
-            handleInitialize();
+        try {
+            await fetch('/api/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    botName: localConfig.botName,
+                    persona: localConfig.persona,
+                    securityPrompt: localConfig.securityPrompt,
+                    buttonResponses: localConfig.buttonResponses
+                })
+            });
+            alert('Configuración guardada y sincronizada con el servidor');
+        } catch (err) {
+            console.error('Error saving to server:', err);
+            alert('Error al sincronizar con el servidor');
         }
+    };
+
+    // Placeholder actions
+    const handlePause = () => setBotState(prev => prev === 'active' ? 'paused' : 'active');
+    const handleLogout = () => {
+        if (confirm("¿Estás seguro de desconectar el bot?")) handleInitialize();
+    };
+
+    const formatUptime = (seconds) => {
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        return `${h}h ${m}m`;
     };
 
     return (
@@ -93,10 +134,7 @@ const RealAdminPanel = () => {
                     </h1>
                 </div>
                 <div className="flex gap-2">
-                    <button
-                        onClick={handleSave}
-                        className="btn-primary flex items-center gap-2 py-2"
-                    >
+                    <button onClick={handleSave} className="btn-primary flex items-center gap-2 py-2">
                         <Save size={16} /> Guardar Todo
                     </button>
                 </div>
@@ -106,7 +144,8 @@ const RealAdminPanel = () => {
                 <div className="lg:col-span-1 space-y-2">
                     {[
                         { id: 'whatsapp', label: 'Conexión y Estado', icon: QrCode },
-                        { id: 'config', label: 'Prompt y Botones', icon: Bot },
+                        { id: 'ai_config', label: 'Personalidad IA', icon: Bot },
+                        { id: 'buttons_config', label: 'Config. Botones', icon: MessageSquare },
                         { id: 'stats', label: 'Estadísticas', icon: BarChart3 },
                     ].map((tab) => (
                         <button
@@ -124,78 +163,51 @@ const RealAdminPanel = () => {
                 </div>
 
                 <div className="lg:col-span-3 glass-card min-h-[500px] border-white/5 p-8 overflow-hidden relative">
+                    {/* WHATSAPP TAB */}
                     {activeTab === 'whatsapp' && (
                         <div className="space-y-8 animate-in slide-in-from-right-4 duration-300">
-                            {/* Control Bar */}
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-white/5 rounded-2xl border border-white/10">
-                                <button
-                                    onClick={handleInitialize}
-                                    disabled={isRefreshing}
-                                    className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl hover:bg-white/5 transition-colors text-slate-300 hover:text-white"
-                                >
+                                <button onClick={handleInitialize} disabled={isRefreshing} className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl hover:bg-white/5 transition-colors text-slate-300 hover:text-white">
                                     <RefreshCcw size={24} className={isRefreshing ? 'animate-spin' : ''} />
                                     <span className="text-xs font-bold uppercase">Reiniciar</span>
                                 </button>
-
-                                <button
-                                    onClick={handlePause}
-                                    className={`flex flex-col items-center justify-center gap-2 p-4 rounded-xl transition-colors ${botState === 'paused' ? 'bg-yellow-500/20 text-yellow-400' : 'text-slate-300 hover:bg-white/5'}`}
-                                >
+                                <button onClick={handlePause} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-xl transition-colors ${botState === 'paused' ? 'bg-yellow-500/20 text-yellow-400' : 'text-slate-300 hover:bg-white/5'}`}>
                                     {botState === 'paused' ? <PlayCircle size={24} /> : <PauseCircle size={24} />}
                                     <span className="text-xs font-bold uppercase">{botState === 'paused' ? 'Reanudar' : 'Pausar Bot'}</span>
                                 </button>
-
-                                <button
-                                    onClick={handleLogout}
-                                    className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl hover:bg-red-500/10 transition-colors text-slate-300 hover:text-red-400"
-                                >
+                                <button onClick={handleLogout} className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl hover:bg-red-500/10 transition-colors text-slate-300 hover:text-red-400">
                                     <LogOut size={24} />
                                     <span className="text-xs font-bold uppercase">Desconectar</span>
                                 </button>
-
                                 <div className="flex flex-col items-center justify-center gap-2 p-4 border-l border-white/10">
                                     <div className={`w-3 h-3 rounded-full ${wsStatus.status === 'CONNECTED' ? 'bg-green-500 shadow-lg shadow-green-500/50' : 'bg-red-500'}`}></div>
                                     <span className="text-xs font-bold uppercase text-slate-400">{wsStatus.status}</span>
                                 </div>
                             </div>
-
-                            {/* QR Status Area */}
                             <div className="flex flex-col items-center justify-center space-y-6 pt-8">
-                                <div className="relative group">
-                                    <div className="absolute -inset-4 bg-accent-magenta/20 blur-xl rounded-full group-hover:bg-accent-magenta/30 transition-all"></div>
-                                    <div className="relative bg-white p-4 rounded-3xl shadow-2xl">
-                                        <div className="w-64 h-64 bg-white flex items-center justify-center rounded-2xl overflow-hidden border-2 border-slate-100">
-                                            {wsStatus.status === 'CONNECTED' ? (
-                                                <div className="text-center p-6 text-slate-900">
-                                                    <CheckCircle2 size={80} className="text-green-500 mx-auto mb-6" />
-                                                    <p className="font-bold text-xl">Sistema Operativo</p>
-                                                    <p className="text-sm text-slate-500 mt-2">Bot escuchando mensajes</p>
-                                                </div>
-                                            ) : wsStatus.qr ? (
-                                                <img src={wsStatus.qr} alt="WhatsApp QR" className="w-full h-full object-contain" />
-                                            ) : (
-                                                <div className="text-center p-6 text-slate-400">
-                                                    {wsStatus.status === 'CONNECTING' ? (
-                                                        <Loader2 size={48} className="animate-spin mx-auto mb-4 text-accent-magenta" />
-                                                    ) : (
-                                                        <QrCode size={48} className="mx-auto mb-4 opacity-20" />
-                                                    )}
-                                                    <p className="text-xs font-bold uppercase tracking-widest">{wsStatus.status === 'CONNECTING' ? 'Iniciando...' : 'Esperando...'}</p>
-                                                </div>
-                                            )}
-                                        </div>
+                                <div className="relative bg-white p-4 rounded-3xl shadow-2xl">
+                                    <div className="w-64 h-64 bg-white flex items-center justify-center rounded-2xl overflow-hidden border-2 border-slate-100">
+                                        {wsStatus.status === 'CONNECTED' ? (
+                                            <div className="text-center p-6 text-slate-900">
+                                                <CheckCircle2 size={80} className="text-green-500 mx-auto mb-6" />
+                                                <p className="font-bold text-xl">Sistema Operativo</p>
+                                            </div>
+                                        ) : wsStatus.qr ? (
+                                            <img src={wsStatus.qr} alt="WhatsApp QR" className="w-full h-full object-contain" />
+                                        ) : (
+                                            <div className="text-center p-6 text-slate-400">
+                                                <QrCode size={48} className="mx-auto mb-4 opacity-20" />
+                                                <p className="text-xs font-bold uppercase tracking-widest">Esperando...</p>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
-                                <p className="text-slate-400 text-sm max-w-xs text-center">
-                                    {wsStatus.status === 'CONNECTED'
-                                        ? 'Todo listo. El bot responderá automáticamente según la configuración.'
-                                        : 'Escanea el código QR con el WhatsApp que funcionará como Bot.'}
-                                </p>
                             </div>
                         </div>
                     )}
 
-                    {activeTab === 'config' && (
+                    {/* AI CONFIG TAB */}
+                    {activeTab === 'ai_config' && (
                         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                             <div className="space-y-4">
                                 <label className="text-sm font-bold text-slate-400 uppercase tracking-wider">Nombre del Bot</label>
@@ -203,35 +215,79 @@ const RealAdminPanel = () => {
                                     type="text"
                                     value={localConfig.botName}
                                     onChange={(e) => setLocalConfig({ ...localConfig, botName: e.target.value })}
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 transition-colors"
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50"
                                 />
                             </div>
-
                             <div className="space-y-4">
                                 <label className="text-sm font-bold text-slate-400 uppercase tracking-wider">System Prompt (Personalidad)</label>
                                 <textarea
-                                    rows={8}
+                                    rows={6}
                                     value={localConfig.persona}
                                     onChange={(e) => setLocalConfig({ ...localConfig, persona: e.target.value })}
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 transition-colors resize-none font-mono text-sm"
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
                                 />
                             </div>
-
-                            <div className="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/10">
-                                <div className="flex items-center gap-3">
-                                    <Zap className={localConfig.aiEnabled ? "text-yellow-400" : "text-slate-600"} size={20} />
-                                    <div>
-                                        <div className="font-semibold text-white">Respuesta por IA</div>
-                                        <div className="text-xs text-slate-500">Habilitar GPT-4 para respuestas libres</div>
-                                    </div>
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <Lock size={16} className="text-red-400" />
+                                    <label className="text-sm font-bold text-red-400 uppercase tracking-wider">Prompt de Seguridad (Reglas)</label>
                                 </div>
-                                <div
-                                    className={`w-12 h-6 rounded-full relative transition-colors cursor-pointer ${localConfig.aiEnabled ? 'bg-accent-magenta' : 'bg-slate-700'}`}
-                                    onClick={() => setLocalConfig({ ...localConfig, aiEnabled: !localConfig.aiEnabled })}
-                                >
-                                    <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${localConfig.aiEnabled ? 'right-1' : 'left-1'}`}></div>
+                                <textarea
+                                    rows={4}
+                                    value={localConfig.securityPrompt}
+                                    onChange={(e) => setLocalConfig({ ...localConfig, securityPrompt: e.target.value })}
+                                    className="w-full bg-red-500/5 border border-red-500/20 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-red-500/50 resize-none text-sm placeholder-red-500/30"
+                                    placeholder="Ej: No realizar reembolsos sin autorización. No hablar de política."
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* BUTTONS CONFIG TAB */}
+                    {activeTab === 'buttons_config' && (
+                        <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                            <div className="grid grid-cols-1 gap-6">
+                                {['1', '2', '3'].map((opt) => (
+                                    <div key={opt} className="space-y-2">
+                                        <label className="text-sm font-bold text-accent-magenta uppercase tracking-wider">Opción {opt}</label>
+                                        <textarea
+                                            rows={3}
+                                            value={localConfig.buttonResponses?.[opt] || ''}
+                                            onChange={(e) => setLocalConfig({
+                                                ...localConfig,
+                                                buttonResponses: { ...localConfig.buttonResponses, [opt]: e.target.value }
+                                            })}
+                                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* STATS TAB */}
+                    {activeTab === 'stats' && (
+                        <div className="animate-in slide-in-from-right-4 duration-300 space-y-6">
+                            <h3 className="text-xl font-bold text-white mb-6">Métricas en Tiempo Real</h3>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
+                                    <div className="text-slate-400 text-xs uppercase font-bold tracking-wider mb-2">Mensajes Recibidos</div>
+                                    <div className="text-4xl font-black text-white">{stats.messagesReceived}</div>
+                                </div>
+                                <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
+                                    <div className="text-slate-400 text-xs uppercase font-bold tracking-wider mb-2">Mensajes Enviados</div>
+                                    <div className="text-4xl font-black text-accent-magenta">{stats.messagesSent}</div>
+                                </div>
+                                <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
+                                    <div className="text-slate-400 text-xs uppercase font-bold tracking-wider mb-2">Leads Capturados</div>
+                                    <div className="text-4xl font-black text-blue-400">{stats.leadsCaptured}</div>
+                                </div>
+                                <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
+                                    <div className="text-slate-400 text-xs uppercase font-bold tracking-wider mb-2">Tiempo Activo</div>
+                                    <div className="text-2xl font-bold text-green-400">{formatUptime(stats.uptime)}</div>
                                 </div>
                             </div>
+                            <p className="text-xs text-slate-500 text-center mt-8">Las estadísticas se reinician al reiniciar el contenedor.</p>
                         </div>
                     )}
                 </div>
