@@ -5,12 +5,19 @@ import qrcode from 'qrcode';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { OpenAI } from 'openai'; // Import OpenAI
+import 'dotenv/config'; // Import dotenv
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const port = process.env.PORT || 3001;
+
+// Initialize OpenAI
+const openai = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY // This is the default and can be omitted
+});
 
 app.use(cors());
 app.use(express.json());
@@ -191,4 +198,6 @@ app.get(/(.*)/, (req, res) => {
 
 app.listen(port, () => {
     console.log(`Server running at http://localhost:${port}`);
+    console.log('Initializing WhatsApp Client...');
+    client.initialize();
 });
