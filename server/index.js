@@ -231,6 +231,31 @@ client.on('message', async msg => {
     console.log('=== MESSAGE HANDLER COMPLETE ===\n');
 });
 
+// Poll Vote Handler
+client.on('vote', async (vote) => {
+    console.log('\n=== POLL VOTE RECEIVED ===');
+    const selectedOption = vote.selectedOptions[0]?.name;
+    console.log('From:', vote.voter);
+    console.log('Option:', selectedOption);
+
+    if (!selectedOption) return;
+
+    if (botConfig.buttonResponses[selectedOption]) {
+        stats.messagesSent++;
+        await safeSendMessage(vote.voter, botConfig.buttonResponses[selectedOption]);
+    }
+    else if (selectedOption === 'Ver Menú') {
+        stats.messagesSent++;
+        const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
+        await safeSendMessage(vote.voter, poll);
+    }
+    else if (selectedOption === 'Escribir a la IA') {
+        await safeSendMessage(vote.voter, '🤖 *Modo IA Seleccionado*\n\nAdelante, cuéntame tus dudas sobre nuestros servicios y te ayudaré de inmediato.');
+    }
+
+    console.log('=== POLL VOTE HANDLER COMPLETE ===\n');
+});
+
 client.on('disconnected', (reason) => {
     console.log('Client was logged out', reason);
     connectionStatus = 'DISCONNECTED';
