@@ -4,7 +4,9 @@ import Navbar from './components/Navbar';
 import BotDemo from './components/BotDemo';
 import CRMDashboard from './components/CRMDashboard';
 import AdminPanel from './components/AdminPanel';
+import WhatsAppTester from './components/WhatsAppTester';
 import { motion } from 'framer-motion';
+import { Facebook } from 'lucide-react';
 
 function App() {
   return (
@@ -103,6 +105,16 @@ function App() {
                     </motion.div>
                   </div>
 
+                  {/* WhatsApp Live Test Section */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 30 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    className="pt-16"
+                  >
+                    <WhatsAppTester />
+                  </motion.div>
+
                   {/* Sell section */}
                   <section className="glass-card p-12 text-center border-white/5 overflow-hidden relative">
                     <div className="absolute top-0 right-0 w-64 h-64 bg-accent-magenta/20 blur-[80px] -mr-32 -mt-32"></div>
@@ -176,11 +188,9 @@ function App() {
                 <div className="space-y-6">
                   <h4 className="text-white font-bold uppercase tracking-widest text-xs">Síguenos</h4>
                   <div className="flex gap-4">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-accent-magenta/20 hover:border-accent-magenta/50 transition-all cursor-pointer">
-                        <div className="w-4 h-4 bg-slate-500 rounded-sm"></div>
-                      </div>
-                    ))}
+                    <a href="https://www.facebook.com/botfacilmx" target='_blank' rel='noreferrer' className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-blue-600/20 hover:border-blue-600/50 hover:text-blue-500 transition-all cursor-pointer">
+                      <Facebook className="w-5 h-5" />
+                    </a>
                   </div>
                 </div>
               </div>

@@ -37,7 +37,7 @@ const AdminPanel = () => {
 
     const fetchStatus = async () => {
         try {
-            const res = await fetch('http://localhost:3001/api/whatsapp/status');
+            const res = await fetch('/api/whatsapp/status');
             const data = await res.json();
             setWsStatus(data);
         } catch (err) {
@@ -48,7 +48,7 @@ const AdminPanel = () => {
     const handleInitialize = async () => {
         setIsRefreshing(true);
         try {
-            await fetch('http://localhost:3001/api/whatsapp/initialize', { method: 'POST' });
+            await fetch('/api/whatsapp/initialize', { method: 'POST' });
             fetchStatus();
         } catch (err) {
             console.error('Error initializing:', err);
@@ -227,10 +227,10 @@ const AdminPanel = () => {
 
                                 <div className="pt-4 flex flex-col items-center gap-4">
                                     <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-widest ${wsStatus.status === 'CONNECTED' ? 'text-green-400' :
-                                            wsStatus.status === 'CONNECTING' ? 'text-yellow-400' : 'text-red-400'
+                                        wsStatus.status === 'CONNECTING' ? 'text-yellow-400' : 'text-red-400'
                                         }`}>
                                         <span className={`w-2 h-2 rounded-full ${wsStatus.status === 'CONNECTED' ? 'bg-green-400' :
-                                                wsStatus.status === 'CONNECTING' ? 'bg-yellow-400 animate-pulse' : 'bg-red-400'
+                                            wsStatus.status === 'CONNECTING' ? 'bg-yellow-400 animate-pulse' : 'bg-red-400'
                                             }`}></span>
                                         {wsStatus.status === 'CONNECTED' ? 'Bot Activo y Vinculado' :
                                             wsStatus.status === 'CONNECTING' ? 'Estableciendo Conexión...' : 'Desconectado'}
