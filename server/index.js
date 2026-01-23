@@ -70,7 +70,7 @@ const client = new Client({
     },
     webVersionCache: {
         type: 'remote',
-        remotePath: 'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.2412.54.html'
+        remotePath: 'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1015947301-alpha.html'
     }
 });
 
@@ -99,39 +99,38 @@ client.on('auth_failure', msg => {
 
 // Helper functions to handle markedUnread and @lid errors
 const safeSendMessage = async (chatId, content) => {
-    // Determine the normalized ID (@c.us) and the original ID
-    const originalId = chatId;
-    let normalizedId = chatId;
-    if (chatId.includes('@lid')) {
-        normalizedId = chatId.replace('@lid', '@c.us');
-    }
-
     try {
-        console.log(`Attempt 1: Sending to normalized ID: ${normalizedId}`);
-        const result = await client.sendMessage(normalizedId, content);
-        console.log('✅ Message delivered to normalized ID!');
+        console.log(`\n--- Sending Message to: ${chatId} ---`);
+
+        // Use getChatById to ensure the chat is properly loaded/resolved by the library
+        const chat = await client.getChatById(chatId);
+
+        // Critical: sendSeen: false often fixes delivery for new LID accounts
+        // that haven't fully synced yet.
+        const result = await chat.sendMessage(content, { sendSeen: false });
+
+        console.log('✅ Message delivered!');
         return result;
+
     } catch (err) {
-        // If normalization fails with "No LID", try the original ID
-        if (err.message && (err.message.includes('No LID') || err.message.includes('not found'))) {
-            console.warn(`⚠️ Normalized ID failed (${err.message}). Retrying with original ID: ${originalId}`);
+        console.warn(`⚠️ Primary attempt failed: ${err.message}`);
+
+        // If the primary failed with "No LID", try to force conversion to @c.us as a last ditch
+        if (chatId.includes('@lid') && (err.message.includes('No LID') || err.message.includes('not found'))) {
+            const normalizedId = chatId.replace('@lid', '@c.us');
+            console.log(`🔄 Attempting last-ditch normalization to: ${normalizedId}`);
             try {
-                const result = await client.sendMessage(originalId, content);
-                console.log('✅ Message delivered to original ID!');
-                return result;
-            } catch (retryErr) {
-                if (retryErr.message && retryErr.message.includes('markedUnread')) {
-                    console.warn('⚠️ Ignored markedUnread error on retry (message likely sent)');
-                    return null;
-                }
-                console.error('❌ Final attempt failed:', retryErr.message);
-                throw retryErr;
+                const chat = await client.getChatById(normalizedId);
+                return await chat.sendMessage(content, { sendSeen: false });
+            } catch (innerErr) {
+                console.error(`❌ Final attempt failed: ${innerErr.message}`);
+                throw innerErr;
             }
         }
 
-        // If it's just the markedUnread error, it's a success
+        // Ignore markedUnread if reachable
         if (err.message && err.message.includes('markedUnread')) {
-            console.warn('⚠️ Ignored markedUnread error on first attempt (message likely sent)');
+            console.warn('⚠️ Ignored markedUnread error (message usually sent)');
             return null;
         }
 
