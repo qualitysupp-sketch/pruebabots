@@ -144,6 +144,13 @@ client.on('message', async msg => {
     console.log('Body:', msg.body);
     console.log('Type:', msg.type);
 
+    // Normalize chatId: Replace @lid with @c.us for reliable delivery
+    let chatId = msg.from;
+    if (chatId.includes('@lid')) {
+        chatId = chatId.replace('@lid', '@c.us');
+        console.log('🔄 Normalized target ID to:', chatId);
+    }
+
     stats.messagesReceived++;
     const text = msg.body.toLowerCase();
 
@@ -151,7 +158,7 @@ client.on('message', async msg => {
     if (msg.body.includes('Hola, quiero probar el Modo IA')) {
         console.log('→ Matched: AI Demo Mode');
         stats.messagesSent++;
-        await safeReply(msg, `🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
+        await safeSendMessage(chatId, `🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
     }
     // Mode: Buttons Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
@@ -160,10 +167,10 @@ client.on('message', async msg => {
         if (botConfig.usePolls) {
             console.log('→ Using Polls');
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-            await safeSendMessage(msg.from, poll);
+            await safeSendMessage(chatId, poll);
         } else {
             console.log('→ Using Text Menu');
-            await safeSendMessage(msg.from, botConfig.menuMessage);
+            await safeSendMessage(chatId, botConfig.menuMessage);
         }
     }
     // Mode: Hybrid Demo
@@ -172,9 +179,9 @@ client.on('message', async msg => {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll('¿Qué prefieres?', ['Ver Menú', 'Escribir a la IA']);
-            await safeSendMessage(msg.from, poll);
+            await safeSendMessage(chatId, poll);
         } else {
-            await safeReply(msg, '🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
+            await safeSendMessage(chatId, '🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
         }
     }
 
@@ -185,9 +192,9 @@ client.on('message', async msg => {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-            await safeSendMessage(msg.from, poll);
+            await safeSendMessage(chatId, poll);
         } else {
-            await safeSendMessage(msg.from, botConfig.menuMessage);
+            await safeSendMessage(chatId, botConfig.menuMessage);
         }
     }
     // Check if the message matches any configured button key
@@ -196,7 +203,7 @@ client.on('message', async msg => {
         console.log('Button key:', msg.body || text);
         stats.messagesSent++;
         const response = botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text];
-        await safeSendMessage(msg.from, response);
+        await safeSendMessage(chatId, response);
     }
     // OpenAI Integration
     else {
@@ -217,7 +224,7 @@ client.on('message', async msg => {
             const reply = completion.choices[0].message.content;
             console.log('→ OpenAI response received:', reply.substring(0, 50) + '...');
             stats.messagesSent++;
-            await safeReply(msg, reply);
+            await safeSendMessage(chatId, reply);
         } catch (error) {
             console.error('❌ OpenAI Error:', error.message);
             console.error('Full error:', error);
