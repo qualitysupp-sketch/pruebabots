@@ -270,6 +270,21 @@ const handlePollVote = async (vote) => {
 client.on('vote', handlePollVote);
 client.on('poll_vote', handlePollVote);
 
+// Debug: Capture EVERY message created (including outgoing and metadata messages)
+client.on('message_create', async (msg) => {
+    if (msg.type === 'poll_update') {
+        console.log('\n=== MESSAGE_CREATE: POLL_UPDATE DETECTED ===');
+        console.log('ID:', msg.id.id);
+        console.log('Poll Data:', JSON.stringify(msg.pollUpdates, null, 2));
+    }
+});
+
+// Debug: Capture poll_update specifically if the library supports it directly
+client.on('poll_update', (msg) => {
+    console.log('\n=== DIRECT POLL_UPDATE DETECTED ===');
+    console.log('Raw Data:', JSON.stringify(msg, null, 2));
+});
+
 client.on('disconnected', (reason) => {
     console.log('Client was logged out', reason);
     connectionStatus = 'DISCONNECTED';
