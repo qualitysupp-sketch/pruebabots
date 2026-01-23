@@ -98,10 +98,6 @@ const safeSendMessage = async (chatId, content) => {
     try {
         console.log('Attempting to send message to:', chatId);
 
-        // Get the chat object first to avoid @lid issues
-        const chat = await client.getChatById(chatId);
-        console.log('Chat retrieved:', chat.id._serialized);
-
         const result = await client.sendMessage(chatId, content);
         console.log('Message sent successfully!');
         return result;
