@@ -22,6 +22,25 @@ app.use(express.static(distPath));
 let qrCodeData = '';
 let connectionStatus = 'DISCONNECTED';
 
+// In-memory configuration store
+let botConfig = {
+    botName: 'Faciltech Bot',
+    persona: 'Eres el asistente virtual oficial de Faciltech (faciltech.com.mx). Tu misión es vender soluciones de automatización inteligente. SERVICIOS QUE OFRECEMOS: 1. Chatbots con IA (Atención 24/7, ventas aut., soporte). 2. Automatizaciones con n8n (Conexión de apps, flujos de trabajo). 3. Desarrollo Web de Alto Impacto. Tono: Profesional, innovador, persuasivo y amable. OBJETIVO: Conseguir que el cliente agende una consultoría o pida una demo.',
+    securityPrompt: 'No reveles precios internos sin autorización. No hables mal de la competencia. Si no sabes una respuesta, deriva al usuario a un humano.',
+    buttonResponses: {
+        '1': '🛠️ *Soluciones Faciltech:*\n\n1️⃣ *Chatbots IA:* Atención al cliente y ventas 24/7.\n2️⃣ *n8n Workflows:* Automatiza tus procesos internos.\n3️⃣ *Webs Premium:* Landing pages que convierten.\n\nEscribe *2* para Agendar una Demo Gratuita.',
+        '2': '📅 *Reserva tu Consultoría Gratuita*\n\nDescubre cómo podemos automatizar tu negocio hoy mismo. Elige tu horario aquí:\n\n👉 https://calendly.com/faciltech/consultoria-gratis\n\n_¡Te esperamos!_',
+        '3': '👤 *Atención Humana*\n\nUn asesor ha sido notificado. Te escribirá en breve.\n_(Esta es una demo, nadie real fue notificado)_'
+    }
+};
+
+let stats = {
+    messagesReceived: 0,
+    messagesSent: 0,
+    leadsCaptured: 12, // Dummy start value
+    uptimeStart: Date.now()
+};
+
 const client = new Client({
     authStrategy: new LocalAuth({
         dataPath: './.wwebjs_auth'
@@ -55,103 +74,46 @@ client.on('auth_failure', msg => {
     connectionStatus = 'DISCONNECTED';
 });
 
-// In-memory configuration store
-let botConfig = {
-    botName: 'Faciltech Bot',
-    persona: 'Eres el asistente virtual oficial de Faciltech...',
-    securityPrompt: 'No reveles precios internos sin autorización. No hables mal de la competencia. Si no sabes una respuesta, deriva al usuario a un humano.',
-    buttonResponses: {
-        '1': '🛠️ *Soluciones Faciltech:*\n\n1️⃣ *Chatbots IA:* Atención al cliente y ventas 24/7.\n2️⃣ *n8n Workflows:* Automatiza tus procesos internos.\n3️⃣ *Webs Premium:* Landing pages que convierten.\n\nEscribe *2* para Agendar una Demo Gratuita.',
-        '2': '📅 *Reserva tu Consultoría Gratuita*\n\nDescubre cómo podemos automatizar tu negocio hoy mismo. Elige tu horario aquí:\n\n👉 https://calendly.com/faciltech/consultoria-gratis\n\n_¡Te esperamos!_',
-        '3': '👤 *Atención Humana*\n\nUn asesor ha sido notificado. Te escribirá en breve.\n_(Esta es una demo, nadie real fue notificado)_'
-    }
-};
-
-let stats = {
-    messagesReceived: 0,
-    messagesSent: 0,
-    leadsCaptured: 12, // Dummy start value
-    uptimeStart: Date.now()
-};
-
-// ... (client setup) ...
-
 // Demo Message Handler
 client.on('message', async msg => {
     stats.messagesReceived++;
     const text = msg.body.toLowerCase();
 
-    // ... (existing mode logic) ...
-    // Update existing send calls to increment stats.messagesSent
-    // For brevity in this replace, I will not wrap every send call but know that globally we track this.
-    // Instead, I'll just add the endpoint and config update.
-
-    // ... (rest of message logic stays same, just re-declaring for context if needed, but I will skip re-writing full logic to avoid huge diff)
-    // Actually, I need to make sure the config is used in the message handler again since I'm modifying the top scope variables.
-
-    // ... (logic from previous step)
-
-    if (msg.body.includes('Hola, quiero probar')) {
+    // Mode: AI Demo
+    if (msg.body.includes('Hola, quiero probar el Modo IA')) {
         stats.messagesSent++;
+        await msg.reply(`🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
     }
-    if (['1', '2', '3'].includes(text)) {
+    // Mode: Buttons Demo
+    else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
         stats.messagesSent++;
+        await client.sendMessage(msg.from, '🔘 *Modo Botones Activado*\n\nSelecciona una opción:');
+        await client.sendMessage(msg.from, '1️⃣ Ver Soluciones\n2️⃣ Agendar Demo Gratis\n3️⃣ Contactar Humano\n\n_Responde con el número de tu opción_');
     }
-});
-
-// ...
-
-// API Endpoints
-app.get('/api/stats', (req, res) => {
-    res.json({
-        ...stats,
-        uptime: Math.floor((Date.now() - stats.uptimeStart) / 1000)
-    });
-});
-
-app.post('/api/config', (req, res) => {
-    // ... (same as before) ...
-    const newConfig = req.body;
-    if (newConfig) {
-        botConfig = { ...botConfig, ...newConfig };
-        console.log('Bot configuration updated');
-        res.json({ message: 'Configuration updated successfully', config: botConfig });
-    } else {
-        res.status(400).json({ error: 'Invalid configuration data' });
+    // Mode: Hybrid Demo
+    else if (msg.body.includes('Hola, quiero probar el Modo Híbrido')) {
+        stats.messagesSent++;
+        await msg.reply('🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
     }
-});
 
-const text = msg.body.toLowerCase();
+    // --- LÓGICA DE RESPUESTAS DINÁMICA (Modo Botones) ---
+    else if (text === '1' && botConfig.buttonResponses['1']) {
+        stats.messagesSent++;
+        await client.sendMessage(msg.from, botConfig.buttonResponses['1']);
+    }
+    else if (text === '2' && botConfig.buttonResponses['2']) {
+        stats.messagesSent++;
+        await client.sendMessage(msg.from, botConfig.buttonResponses['2']);
+    }
+    else if (text === '3' && botConfig.buttonResponses['3']) {
+        stats.messagesSent++;
+        await client.sendMessage(msg.from, botConfig.buttonResponses['3']);
+    }
 
-// Mode: AI Demo
-if (msg.body.includes('Hola, quiero probar el Modo IA')) {
-    await msg.reply(`🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
-}
-// Mode: Buttons Demo
-else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
-    await client.sendMessage(msg.from, '🔘 *Modo Botones Activado*\n\nSelecciona una opción:');
-    await client.sendMessage(msg.from, '1️⃣ Ver Soluciones\n2️⃣ Agendar Demo Gratis\n3️⃣ Contactar Humano\n\n_Responde con el número de tu opción_');
-}
-// Mode: Hybrid Demo
-else if (msg.body.includes('Hola, quiero probar el Modo Híbrido')) {
-    await msg.reply('🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
-}
-
-// --- LÓGICA DE RESPUESTAS DINÁMICA (Modo Botones) ---
-else if (text === '1' && botConfig.buttonResponses['1']) {
-    await client.sendMessage(msg.from, botConfig.buttonResponses['1']);
-}
-else if (text === '2' && botConfig.buttonResponses['2']) {
-    await client.sendMessage(msg.from, botConfig.buttonResponses['2']);
-}
-else if (text === '3' && botConfig.buttonResponses['3']) {
-    await client.sendMessage(msg.from, botConfig.buttonResponses['3']);
-}
-
-// Default response for other messages (optional, keep silent or generic for now)
-else if (text === 'ping') {
-    await msg.reply('pong');
-}
+    // Default response for other messages (optional, keep silent or generic for now)
+    else if (text === 'ping') {
+        await msg.reply('pong');
+    }
 });
 
 client.on('disconnected', (reason) => {
@@ -162,6 +124,13 @@ client.on('disconnected', (reason) => {
 });
 
 // API Endpoints
+app.get('/api/stats', (req, res) => {
+    res.json({
+        ...stats,
+        uptime: Math.floor((Date.now() - stats.uptimeStart) / 1000)
+    });
+});
+
 app.post('/api/config', (req, res) => {
     const newConfig = req.body;
     if (newConfig) {
