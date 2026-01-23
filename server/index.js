@@ -231,30 +231,44 @@ client.on('message', async msg => {
     console.log('=== MESSAGE HANDLER COMPLETE ===\n');
 });
 
-// Poll Vote Handler
-client.on('vote', async (vote) => {
-    console.log('\n=== POLL VOTE RECEIVED ===');
-    const selectedOption = vote.selectedOptions[0]?.name;
-    console.log('From:', vote.voter);
-    console.log('Option:', selectedOption);
+// Poll Vote Handler (Trying both 'vote' and 'poll_vote' for compatibility)
+const handlePollVote = async (vote) => {
+    console.log('\n=== POLL VOTE DETECTED ===');
+    console.log('Raw Vote Data:', JSON.stringify(vote, null, 2));
 
-    if (!selectedOption) return;
+    // In some versions it's selectedOptions, in others it might be slightly different
+    const selectedOption = vote.selectedOptions?.[0]?.name;
+    const voter = vote.voter || vote.sender;
+
+    console.log('From:', voter);
+    console.log('Option Selected:', selectedOption);
+
+    if (!selectedOption || !voter) {
+        console.warn('⚠️ Vote received but could not parse option or voter.');
+        return;
+    }
 
     if (botConfig.buttonResponses[selectedOption]) {
+        console.log(`→ Matching response found for: ${selectedOption}`);
         stats.messagesSent++;
-        await safeSendMessage(vote.voter, botConfig.buttonResponses[selectedOption]);
+        await safeSendMessage(voter, botConfig.buttonResponses[selectedOption]);
     }
     else if (selectedOption === 'Ver Menú') {
         stats.messagesSent++;
-        const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-        await safeSendMessage(vote.voter, poll);
+        const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses).slice(0, 5));
+        await safeSendMessage(voter, poll);
     }
     else if (selectedOption === 'Escribir a la IA') {
-        await safeSendMessage(vote.voter, '🤖 *Modo IA Seleccionado*\n\nAdelante, cuéntame tus dudas sobre nuestros servicios y te ayudaré de inmediato.');
+        await safeSendMessage(voter, '🤖 *Modo IA Seleccionado*\n\nAdelante, cuéntame tus dudas sobre nuestros servicios y te ayudaré de inmediato.');
+    } else {
+        console.log('→ No automated response for this option.');
     }
 
     console.log('=== POLL VOTE HANDLER COMPLETE ===\n');
-});
+};
+
+client.on('vote', handlePollVote);
+client.on('poll_vote', handlePollVote);
 
 client.on('disconnected', (reason) => {
     console.log('Client was logged out', reason);
