@@ -96,11 +96,19 @@ client.on('auth_failure', msg => {
 // Helper functions to handle markedUnread error
 const safeSendMessage = async (chatId, content) => {
     try {
-        await client.sendMessage(chatId, content);
+        console.log('Attempting to send message to:', chatId);
+        const result = await client.sendMessage(chatId, content);
+        console.log('Message sent successfully!');
+        return result;
     } catch (err) {
+        console.error('Send error details:', {
+            message: err.message,
+            stack: err.stack?.substring(0, 200)
+        });
         if (err.message && err.message.includes('markedUnread')) {
-            console.warn('Ignored markedUnread error (message sent)');
+            console.warn('Ignored markedUnread error (message may have sent)');
         } else {
+            console.error('CRITICAL: Message failed to send:', err.message);
             throw err;
         }
     }
@@ -108,11 +116,19 @@ const safeSendMessage = async (chatId, content) => {
 
 const safeReply = async (msg, content) => {
     try {
-        await msg.reply(content);
+        console.log('Attempting to reply to message from:', msg.from);
+        const result = await msg.reply(content);
+        console.log('Reply sent successfully!');
+        return result;
     } catch (err) {
+        console.error('Reply error details:', {
+            message: err.message,
+            stack: err.stack?.substring(0, 200)
+        });
         if (err.message && err.message.includes('markedUnread')) {
-            console.warn('Ignored markedUnread error (reply sent)');
+            console.warn('Ignored markedUnread error (reply may have sent)');
         } else {
+            console.error('CRITICAL: Reply failed to send:', err.message);
             throw err;
         }
     }
@@ -120,26 +136,36 @@ const safeReply = async (msg, content) => {
 
 // Demo Message Handler
 client.on('message', async msg => {
+    console.log('\n=== NEW MESSAGE RECEIVED ===');
+    console.log('From:', msg.from);
+    console.log('Body:', msg.body);
+    console.log('Type:', msg.type);
+
     stats.messagesReceived++;
     const text = msg.body.toLowerCase();
 
     // Mode: AI Demo
     if (msg.body.includes('Hola, quiero probar el Modo IA')) {
+        console.log('→ Matched: AI Demo Mode');
         stats.messagesSent++;
         await safeReply(msg, `🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
     }
     // Mode: Buttons Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
+        console.log('→ Matched: Buttons Demo Mode');
         stats.messagesSent++;
         if (botConfig.usePolls) {
+            console.log('→ Using Polls');
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
             await safeSendMessage(msg.from, poll);
         } else {
+            console.log('→ Using Text Menu');
             await safeSendMessage(msg.from, botConfig.menuMessage);
         }
     }
     // Mode: Hybrid Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Híbrido')) {
+        console.log('→ Matched: Hybrid Demo Mode');
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll('¿Qué prefieres?', ['Ver Menú', 'Escribir a la IA']);
@@ -152,6 +178,7 @@ client.on('message', async msg => {
     // --- LÓGICA DE RESPUESTAS DINÁMICA (Modo Botones) ---
     // 0. Volver al Menú
     else if (text === '0' || text === 'menu' || text === 'menú') {
+        console.log('→ Matched: Back to Menu');
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
@@ -162,17 +189,21 @@ client.on('message', async msg => {
     }
     // Check if the message matches any configured button key
     else if (botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text]) {
+        console.log('→ Matched: Button Response');
+        console.log('Button key:', msg.body || text);
         stats.messagesSent++;
         const response = botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text];
         await safeSendMessage(msg.from, response);
     }
     // OpenAI Integration
     else {
+        console.log('→ No match, sending to OpenAI');
         try {
             if (!process.env.OPENAI_API_KEY) {
-                console.warn('No OPENAI_API_KEY found');
+                console.warn('⚠️ No OPENAI_API_KEY found');
                 return;
             }
+            console.log('→ Calling OpenAI API...');
             const completion = await openai.chat.completions.create({
                 messages: [
                     { role: "system", content: `${botConfig.persona}\n\nSEGURIDAD:\n${botConfig.securityPrompt}` },
@@ -181,12 +212,15 @@ client.on('message', async msg => {
                 model: "gpt-3.5-turbo"
             });
             const reply = completion.choices[0].message.content;
+            console.log('→ OpenAI response received:', reply.substring(0, 50) + '...');
             stats.messagesSent++;
             await safeReply(msg, reply);
         } catch (error) {
-            console.error('OpenAI Error:', error);
+            console.error('❌ OpenAI Error:', error.message);
+            console.error('Full error:', error);
         }
     }
+    console.log('=== MESSAGE HANDLER COMPLETE ===\n');
 });
 
 client.on('disconnected', (reason) => {
