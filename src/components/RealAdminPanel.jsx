@@ -15,7 +15,9 @@ import {
     CheckCircle2,
     Loader2,
     LogOut,
-    Lock
+    Lock,
+    Plus,
+    Trash2
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useConfig } from '../context/ConfigContext';
@@ -116,6 +118,23 @@ const RealAdminPanel = () => {
         const h = Math.floor(seconds / 3600);
         const m = Math.floor((seconds % 3600) / 60);
         return `${h}h ${m}m`;
+    };
+
+    const handleAddOption = () => {
+        const currentKeys = Object.keys(localConfig.buttonResponses || {});
+        const nextNum = currentKeys.length > 0 ? Math.max(...currentKeys.map(k => parseInt(k) || 0)) + 1 : 1;
+        setLocalConfig(prev => ({
+            ...prev,
+            buttonResponses: { ...prev.buttonResponses, [nextNum]: '' }
+        }));
+    };
+
+    const handleDeleteOption = (key) => {
+        if (confirm(`¿Eliminar opción ${key}?`)) {
+            const newResponses = { ...localConfig.buttonResponses };
+            delete newResponses[key];
+            setLocalConfig(prev => ({ ...prev, buttonResponses: newResponses }));
+        }
     };
 
     return (
@@ -246,10 +265,29 @@ const RealAdminPanel = () => {
                     {/* BUTTONS CONFIG TAB */}
                     {activeTab === 'buttons_config' && (
                         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                            <div className="grid grid-cols-1 gap-6">
-                                {['1', '2', '3'].map((opt) => (
-                                    <div key={opt} className="space-y-2">
-                                        <label className="text-sm font-bold text-accent-magenta uppercase tracking-wider">Opción {opt}</label>
+                            <div className="flex justify-between items-center mb-4 border-b border-white/10 pb-4">
+                                <h3 className="text-xl font-bold text-white">Configuración de Respuestas</h3>
+                                <button
+                                    onClick={handleAddOption}
+                                    className="btn-primary text-xs py-2 px-3 flex items-center gap-2"
+                                >
+                                    <Plus size={14} /> Nueva Opción
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-6 max-h-[600px] overflow-y-auto pr-2">
+                                {Object.keys(localConfig.buttonResponses || {}).sort((a, b) => parseInt(a) - parseInt(b)).map((opt) => (
+                                    <div key={opt} className="space-y-2 relative group bg-white/5 p-4 rounded-xl border border-white/5 hover:border-white/10 transition-all">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="text-sm font-bold text-accent-magenta uppercase tracking-wider">Opción {opt}</label>
+                                            <button
+                                                onClick={() => handleDeleteOption(opt)}
+                                                className="text-slate-500 hover:text-red-400 transition-colors p-1 flex items-center gap-1 text-xs"
+                                                title="Eliminar opción"
+                                            >
+                                                <Trash2 size={14} /> Eliminar
+                                            </button>
+                                        </div>
                                         <textarea
                                             rows={3}
                                             value={localConfig.buttonResponses?.[opt] || ''}
@@ -257,10 +295,16 @@ const RealAdminPanel = () => {
                                                 ...localConfig,
                                                 buttonResponses: { ...localConfig.buttonResponses, [opt]: e.target.value }
                                             })}
-                                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
+                                            className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
+                                            placeholder={`Respuesta automática para la opción ${opt}...`}
                                         />
                                     </div>
                                 ))}
+                                {Object.keys(localConfig.buttonResponses || {}).length === 0 && (
+                                    <div className="text-center p-8 border border-dashed border-white/10 rounded-xl text-slate-500">
+                                        No hay opciones configuradas. Agrega una para empezar.
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
