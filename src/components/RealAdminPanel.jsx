@@ -49,7 +49,10 @@ const RealAdminPanel = () => {
 
     // Initial load of config from server
     useEffect(() => {
-        fetch('/api/config')
+        const token = localStorage.getItem('adminToken');
+        fetch('/api/config', {
+            headers: { 'Authorization': token }
+        })
             .then(res => res.json())
             .then(data => {
                 setLocalConfig(prev => ({ ...prev, ...data }));
@@ -59,7 +62,10 @@ const RealAdminPanel = () => {
 
     const fetchStatus = async () => {
         try {
-            const res = await fetch('/api/whatsapp/status');
+            const token = localStorage.getItem('adminToken');
+            const res = await fetch('/api/whatsapp/status', {
+                headers: { 'Authorization': token }
+            });
             const data = await res.json();
             setWsStatus(data);
         } catch (err) {
@@ -69,7 +75,10 @@ const RealAdminPanel = () => {
 
     const fetchStats = async () => {
         try {
-            const res = await fetch('/api/stats');
+            const token = localStorage.getItem('adminToken');
+            const res = await fetch('/api/stats', {
+                headers: { 'Authorization': token }
+            });
             const data = await res.json();
             setStats(data);
         } catch (err) {
@@ -80,7 +89,11 @@ const RealAdminPanel = () => {
     const handleInitialize = async () => {
         setIsRefreshing(true);
         try {
-            await fetch('/api/whatsapp/initialize', { method: 'POST' });
+            const token = localStorage.getItem('adminToken');
+            await fetch('/api/whatsapp/initialize', {
+                method: 'POST',
+                headers: { 'Authorization': token }
+            });
             fetchStatus();
         } catch (err) {
             console.error('Error initializing:', err);
@@ -91,9 +104,13 @@ const RealAdminPanel = () => {
     const handleSave = async () => {
         updateConfig(localConfig);
         try {
+            const token = localStorage.getItem('adminToken');
             await fetch('/api/config', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': token
+                },
                 body: JSON.stringify({
                     botName: localConfig.botName,
                     persona: localConfig.persona,

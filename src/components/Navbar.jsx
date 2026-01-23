@@ -1,15 +1,26 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { Bot, LayoutDashboard, Menu, X, Sparkles, Settings } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bot, LayoutDashboard, Menu, X, Sparkles, Settings, LogOut } from 'lucide-react';
 
 const Navbar = () => {
     const [isOpen, setIsOpen] = React.useState(false);
+    const navigate = useNavigate();
+    const isAdmin = !!localStorage.getItem('adminToken');
 
     const links = [
         { to: '/', label: 'Demos de Bots', icon: Bot },
-        { to: '/crm', label: 'CRM / Leads', icon: LayoutDashboard },
-        { to: '/admin', label: 'Admin Bot', icon: Settings },
+        ...(isAdmin ? [
+            { to: '/crm', label: 'CRM / Leads', icon: LayoutDashboard },
+            { to: '/admin-privado', label: 'Admin Bot', icon: Settings },
+        ] : [
+            { to: '/admin', label: 'Admin Bot', icon: Settings },
+        ]),
     ];
+
+    const handleLogout = () => {
+        localStorage.removeItem('adminToken');
+        navigate('/');
+        window.location.reload(); // Force refresh to update UI
+    };
 
     return (
         <nav className="glass-nav sticky top-0 z-50 px-6 py-4">
@@ -47,6 +58,15 @@ const Navbar = () => {
                             )}
                         </NavLink>
                     ))}
+                    {isAdmin && (
+                        <button
+                            onClick={handleLogout}
+                            className="flex items-center gap-2 px-4 py-2 rounded-xl text-rose-400 hover:bg-rose-500/10 transition-all border border-transparent hover:border-rose-500/20 font-semibold text-sm"
+                        >
+                            <LogOut size={18} />
+                            Salir
+                        </button>
+                    )}
                     <div className="h-6 w-px bg-white/10 mx-2"></div>
                     <a
                         href="https://wa.me/528661736905"

@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ConfigProvider } from './context/ConfigContext';
 import Navbar from './components/Navbar';
 import BotDemo from './components/BotDemo';
@@ -6,8 +6,15 @@ import CRMDashboard from './components/CRMDashboard';
 import PublicAdminPanel from './components/PublicAdminPanel';
 import RealAdminPanel from './components/RealAdminPanel';
 import WhatsAppTester from './components/WhatsAppTester';
+import Login from './components/Login';
 import { motion } from 'framer-motion';
 import { Facebook } from 'lucide-react';
+
+const ProtectedRoute = ({ children }) => {
+  const token = localStorage.getItem('adminToken');
+  if (!token) return <Navigate to="/login" replace />;
+  return children;
+};
 
 function App() {
   return (
@@ -138,35 +145,40 @@ function App() {
                 </div>
               } />
               <Route path="/crm" element={
-                <div className="space-y-8 pt-8">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-4xl font-black text-white tracking-tight">Lead Center <span className="text-accent-magenta italic">Pro</span></h1>
-                      <p className="text-slate-400">Tus prospectos de Faciltech capturados por Bot Fácil.</p>
-                    </div>
-                    <div className="flex items-center gap-4 bg-white/5 px-6 py-3 rounded-2xl border border-white/10">
-                      <div className="text-center border-r border-white/10 pr-4">
-                        <div className="text-xl font-bold text-white">98%</div>
-                        <div className="text-[10px] text-slate-500 uppercase font-black">Satisfacción</div>
+                <ProtectedRoute>
+                  <div className="space-y-8 pt-8">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div>
+                        <h1 className="text-4xl font-black text-white tracking-tight">Lead Center <span className="text-accent-magenta italic">Pro</span></h1>
+                        <p className="text-slate-400">Tus prospectos de Faciltech capturados por Bot Fácil.</p>
                       </div>
-                      <div className="text-center">
-                        <div className="text-xl font-bold text-accent-magenta">2.4k</div>
-                        <div className="text-[10px] text-slate-500 uppercase font-black">Mensajes</div>
+                      <div className="flex items-center gap-4 bg-white/5 px-6 py-3 rounded-2xl border border-white/10">
+                        <div className="text-center border-r border-white/10 pr-4">
+                          <div className="text-xl font-bold text-white">98%</div>
+                          <div className="text-[10px] text-slate-500 uppercase font-black">Satisfacción</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-xl font-bold text-accent-magenta">2.4k</div>
+                          <div className="text-[10px] text-slate-500 uppercase font-black">Mensajes</div>
+                        </div>
                       </div>
                     </div>
+                    <CRMDashboard />
                   </div>
-                  <CRMDashboard />
-                </div>
+                </ProtectedRoute>
               } />
+              <Route path="/login" element={<Login />} />
               <Route path="/admin" element={
                 <div className="pt-8">
                   <PublicAdminPanel />
                 </div>
               } />
               <Route path="/admin-privado" element={
-                <div className="pt-8">
-                  <RealAdminPanel />
-                </div>
+                <ProtectedRoute>
+                  <div className="pt-8">
+                    <RealAdminPanel />
+                  </div>
+                </ProtectedRoute>
               } />
             </Routes>
           </main>

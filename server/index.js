@@ -278,14 +278,23 @@ client.on('disconnected', (reason) => {
 });
 
 // API Endpoints
-app.get('/api/stats', (req, res) => {
+app.post('/api/login', (req, res) => {
+    const { password } = req.body;
+    if (password === ADMIN_PASSWORD) {
+        res.json({ success: true, token: ADMIN_PASSWORD });
+    } else {
+        res.status(401).json({ success: false, error: 'Contraseña incorrecta' });
+    }
+});
+
+app.get('/api/stats', authenticate, (req, res) => {
     res.json({
         ...stats,
         uptime: Math.floor((Date.now() - stats.uptimeStart) / 1000)
     });
 });
 
-app.post('/api/config', (req, res) => {
+app.post('/api/config', authenticate, (req, res) => {
     const newConfig = req.body;
     if (newConfig) {
         botConfig = { ...botConfig, ...newConfig };
@@ -296,18 +305,18 @@ app.post('/api/config', (req, res) => {
     }
 });
 
-app.get('/api/config', (req, res) => {
+app.get('/api/config', authenticate, (req, res) => {
     res.json(botConfig);
 });
 
-app.get('/api/whatsapp/status', (req, res) => {
+app.get('/api/whatsapp/status', authenticate, (req, res) => {
     res.json({
         status: connectionStatus,
         qr: qrCodeData
     });
 });
 
-app.post('/api/whatsapp/initialize', (req, res) => {
+app.post('/api/whatsapp/initialize', authenticate, (req, res) => {
     if (connectionStatus === 'DISCONNECTED') {
         connectionStatus = 'CONNECTING';
         client.initialize().catch(err => {
