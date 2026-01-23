@@ -97,7 +97,12 @@ client.on('auth_failure', msg => {
 const safeSendMessage = async (chatId, content) => {
     try {
         console.log('Attempting to send message to:', chatId);
-        const result = await client.sendMessage(chatId, content);
+
+        // Get the chat object first to avoid @lid issues
+        const chat = await client.getChatById(chatId);
+        console.log('Chat retrieved:', chat.id._serialized);
+
+        const result = await chat.sendMessage(content);
         console.log('Message sent successfully!');
         return result;
     } catch (err) {
