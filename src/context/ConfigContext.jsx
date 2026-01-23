@@ -6,8 +6,8 @@ export const ConfigProvider = ({ children }) => {
     const [config, setConfig] = useState(() => {
         const saved = localStorage.getItem('faciltech_config');
         return saved ? JSON.parse(saved) : {
-            botName: 'Bot Fácil IA',
-            persona: 'Eres un asistente experto de Faciltech. Tu objetivo es ayudar a los clientes con automatizaciones n8n, desarrollo web y chatbots. Sé profesional y amable.',
+            botName: 'Faciltech Bot',
+            persona: 'Eres el asistente virtual oficial de Faciltech (faciltech.com.mx). Tu misión es vender soluciones de automatización inteligente. SERVICIOS QUE OFRECEMOS: 1. Chatbots con IA (Atención 24/7, ventas aut., soporte). 2. Automatizaciones con n8n (Conexión de apps, flujos de trabajo). 3. Desarrollo Web de Alto Impacto. Tono: Profesional, innovador, persuasivo y amable. OBJETIVO: Conseguir que el cliente agende una consultoría o pida una demo.',
             aiEnabled: true,
             buttonsEnabled: true,
             activeMode: 'ia',

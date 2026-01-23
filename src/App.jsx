@@ -3,7 +3,8 @@ import { ConfigProvider } from './context/ConfigContext';
 import Navbar from './components/Navbar';
 import BotDemo from './components/BotDemo';
 import CRMDashboard from './components/CRMDashboard';
-import AdminPanel from './components/AdminPanel';
+import PublicAdminPanel from './components/PublicAdminPanel';
+import RealAdminPanel from './components/RealAdminPanel';
 import WhatsAppTester from './components/WhatsAppTester';
 import { motion } from 'framer-motion';
 import { Facebook } from 'lucide-react';
@@ -159,7 +160,12 @@ function App() {
               } />
               <Route path="/admin" element={
                 <div className="pt-8">
-                  <AdminPanel />
+                  <PublicAdminPanel />
+                </div>
+              } />
+              <Route path="/admin-privado" element={
+                <div className="pt-8">
+                  <RealAdminPanel />
                 </div>
               } />
             </Routes>

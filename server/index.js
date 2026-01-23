@@ -67,7 +67,7 @@ client.on('message', async msg => {
     else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
         await client.sendMessage(msg.from, '🔘 *Modo Botones Activado*\n\nAquí tienes un flujo estructurado para agilizar tu atención. Selecciona una opción:');
         // Note: Real buttons require Business API or specific list messages, using text simulation for demo compatibility
-        await client.sendMessage(msg.from, '1️⃣ Ver Servicios\n2️⃣ Agendar Cita\n3️⃣ Hablar con Asesor\n\n_Responde con el número de tu opción_');
+        await client.sendMessage(msg.from, '1️⃣ Ver Soluciones\n2️⃣ Agendar Demo Gratis\n3️⃣ Contactar Humano\n\n_Responde con el número de tu opción_');
     }
     // Mode: Hybrid Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Híbrido')) {
@@ -76,10 +76,10 @@ client.on('message', async msg => {
 
     // --- LÓGICA DE RESPUESTAS (Modo Botones) ---
     else if (text === '1') {
-        await client.sendMessage(msg.from, '🛠️ *Nuestros Servicios:*\n\n- 🤖 *Chatbots IA:* Atención 24/7 con GPT-4.\n- 🔗 *Automatización:* Conexiones con n8n.\n- 💻 *Desarrollo Web:* Sitios modernos y rápidos.\n\nEscribe *2* para agendar una cita.');
+        await client.sendMessage(msg.from, '🛠️ *Soluciones Faciltech:*\n\n1️⃣ *Chatbots IA:* Atención al cliente y ventas 24/7.\n2️⃣ *n8n Workflows:* Automatiza tus procesos internos.\n3️⃣ *Webs Premium:* Landing pages que convierten.\n\nEscribe *2* para Agendar una Demo Gratuita.');
     }
     else if (text === '2') {
-        await client.sendMessage(msg.from, '📅 *Agendar Cita*\n\nPuedes reservar tu consultoría gratuita aquí:\nhttps://calendly.com/tu-link-demo\n\n¡Te esperamos!');
+        await client.sendMessage(msg.from, '📅 *Reserva tu Consultoría Gratuita*\n\nDescubre cómo podemos automatizar tu negocio hoy mismo. Elige tu horario aquí:\n\n👉 https://calendly.com/faciltech/consultoria-gratis\n\n_¡Te esperamos!_');
     }
     else if (text === '3') {
         await client.sendMessage(msg.from, '👤 *Atención Humana*\n\nUn asesor ha sido notificado. Te escribirá en breve.\n_(Esta es una demo, nadie real fue notificado)_');

@@ -32,7 +32,7 @@ const WhatsAppTester = () => {
     const handleTest = () => {
         const mode = modes.find(m => m.id === selectedMode);
         const text = encodeURIComponent(mode.message);
-        window.open(`https://wa.me/528661736905?text=${text}`, '_blank');
+        window.open(`https://wa.me/528664798414?text=${text}`, '_blank');
     };
 
     return (
@@ -56,8 +56,8 @@ const WhatsAppTester = () => {
                                 key={mode.id}
                                 onClick={() => setSelectedMode(mode.id)}
                                 className={`p-4 rounded-xl border cursor-pointer transition-all flex items-center gap-4 ${selectedMode === mode.id
-                                        ? 'bg-white/10 border-accent-magenta/50 shadow-lg shadow-accent-magenta/10'
-                                        : 'bg-white/5 border-white/5 hover:bg-white/10'
+                                    ? 'bg-white/10 border-accent-magenta/50 shadow-lg shadow-accent-magenta/10'
+                                    : 'bg-white/5 border-white/5 hover:bg-white/10'
                                     }`}
                             >
                                 <div className={`p-3 rounded-lg ${selectedMode === mode.id ? 'bg-accent-magenta text-white' : 'bg-slate-800 text-slate-400'}`}>
