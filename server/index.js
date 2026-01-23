@@ -1,6 +1,6 @@
 import express from 'express';
 import pkg from 'whatsapp-web.js';
-const { Client, LocalAuth } = pkg;
+const { Client, LocalAuth, Poll } = pkg;
 import qrcode from 'qrcode';
 import cors from 'cors';
 import path from 'path';
@@ -25,12 +25,16 @@ let connectionStatus = 'DISCONNECTED';
 // In-memory configuration store
 let botConfig = {
     botName: 'Faciltech Bot',
+    usePolls: true, // Default to true
     persona: 'Eres el asistente virtual oficial de Faciltech (faciltech.com.mx). Tu misión es vender soluciones de automatización inteligente. SERVICIOS QUE OFRECEMOS: 1. Chatbots con IA (Atención 24/7, ventas aut., soporte). 2. Automatizaciones con n8n (Conexión de apps, flujos de trabajo). 3. Desarrollo Web de Alto Impacto. Tono: Profesional, innovador, persuasivo y amable. OBJETIVO: Conseguir que el cliente agende una consultoría o pida una demo.',
     securityPrompt: 'No reveles precios internos sin autorización. No hables mal de la competencia. Si no sabes una respuesta, deriva al usuario a un humano.',
+    menuMessage: '🚀 *Bienvenido a Faciltech*\n_Expertos en Automatización & IA_\n\n¿Qué solución buscas para tu negocio?',
     buttonResponses: {
-        '1': '🛠️ *Soluciones Faciltech:*\n\n1️⃣ *Chatbots IA:* Atención al cliente y ventas 24/7.\n2️⃣ *n8n Workflows:* Automatiza tus procesos internos.\n3️⃣ *Webs Premium:* Landing pages que convierten.\n\nEscribe *2* para Agendar una Demo Gratuita.',
-        '2': '📅 *Reserva tu Consultoría Gratuita*\n\nDescubre cómo podemos automatizar tu negocio hoy mismo. Elige tu horario aquí:\n\n👉 https://calendly.com/faciltech/consultoria-gratis\n\n_¡Te esperamos!_',
-        '3': '👤 *Atención Humana*\n\nUn asesor ha sido notificado. Te escribirá en breve.\n_(Esta es una demo, nadie real fue notificado)_'
+        '🤖 Chatbots IA': '🤖 *Chatbots con Inteligencia Artificial*\n\nOlvídate de los flujos rígidos. Nuestros bots con GPT-4:\n✅ Entienden notas de voz y contexto.\n✅ Califican leads automáticamente.\n✅ Agendan citas en tu calendario.\n\n_¿Listo para transformar tu atención?_\nEscribe *4* para agendar una demo.',
+        '⚡ Automatización': '⚡ *Automatización de Procesos (n8n)*\n\nConectamos tus herramientas favoritas:\n🔗 WhatsApp + CRM + Email\n🔗 Facturación automática\n🔗 Reportes en tiempo real\n\nAhorra hasta 20 horas semanales.\n\nEscribe *4* para un diagnóstico gratuito.',
+        '💻 Desarrollo Web': '💻 *Desarrollo Web de Alto Impacto*\n\nNo hacemos simples páginas, creamos máquinas de ventas:\n🚀 Diseño Ultra-Rápido\n📱 100% Móvil Friendly\n🔍 Optimizado para SEO y Conversión\n\nEscribe *4* para cotizar tu proyecto.',
+        '📅 Agendar Demo': '📅 *Agendar Consultoría Gratuita*\n\nAnalicemos tu negocio en una llamada de 15 minutos.\n\nReserva aquí tu espacio:\n👉 https://calendly.com/faciltech/demo-gratis\n\n_¡Date prisa, cupos limitados esta semana!_',
+        '👤 Hablar con Humano': '👤 *Contacto Humano*\n\nEntendido. He notificado a un asesor senior.\n\nEn breves momentos te escribiremos por este medio para resolver tus dudas específicas.\n\n_Tiempo espera estimado: 5-10 min_'
     }
 };
 
@@ -87,20 +91,41 @@ client.on('message', async msg => {
     // Mode: Buttons Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
         stats.messagesSent++;
-        await client.sendMessage(msg.from, '🔘 *Modo Botones Activado*\n\nSelecciona una opción:');
-        await client.sendMessage(msg.from, '1️⃣ Ver Soluciones\n2️⃣ Agendar Demo Gratis\n3️⃣ Contactar Humano\n\n_Responde con el número de tu opción_');
+        if (botConfig.usePolls) {
+            const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
+            await client.sendMessage(msg.from, poll);
+        } else {
+            await client.sendMessage(msg.from, botConfig.menuMessage);
+        }
     }
     // Mode: Hybrid Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Híbrido')) {
         stats.messagesSent++;
-        await msg.reply('🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
+        if (botConfig.usePolls) {
+            const poll = new Poll('¿Qué prefieres?', ['Ver Menú', 'Escribir a la IA']);
+            await client.sendMessage(msg.from, poll);
+        } else {
+            await msg.reply('🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
+        }
     }
 
     // --- LÓGICA DE RESPUESTAS DINÁMICA (Modo Botones) ---
-    // Check if the message matches any configured button key
-    else if (botConfig.buttonResponses[text]) {
+    // 0. Volver al Menú
+    else if (text === '0' || text === 'menu' || text === 'menú') {
         stats.messagesSent++;
-        await client.sendMessage(msg.from, botConfig.buttonResponses[text]);
+        if (botConfig.usePolls) {
+            const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
+            await client.sendMessage(msg.from, poll);
+        } else {
+            await client.sendMessage(msg.from, botConfig.menuMessage);
+        }
+    }
+    // Check if the message matches any configured button key
+    // Support partial match for Poll responses (which match exact keys) and fallback to case-insensitive text check
+    else if (botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text]) {
+        stats.messagesSent++;
+        const response = botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text];
+        await client.sendMessage(msg.from, response);
     }
 
     // Default response for other messages (optional, keep silent or generic for now)

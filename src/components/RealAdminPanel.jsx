@@ -98,7 +98,9 @@ const RealAdminPanel = () => {
                     botName: localConfig.botName,
                     persona: localConfig.persona,
                     securityPrompt: localConfig.securityPrompt,
-                    buttonResponses: localConfig.buttonResponses
+                    menuMessage: localConfig.menuMessage,
+                    buttonResponses: localConfig.buttonResponses,
+                    usePolls: localConfig.usePolls // Save Poll Mode setting
                 })
             });
             alert('Configuración guardada y sincronizada con el servidor');
@@ -265,8 +267,36 @@ const RealAdminPanel = () => {
                     {/* BUTTONS CONFIG TAB */}
                     {activeTab === 'buttons_config' && (
                         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                            <div className="flex justify-between items-center mb-4 border-b border-white/10 pb-4">
-                                <h3 className="text-xl font-bold text-white">Configuración de Respuestas</h3>
+
+                            {/* Polls / Buttons Mode Toggle */}
+                            <div className="bg-white/5 p-4 rounded-xl border border-white/5 flex items-center justify-between mb-6">
+                                <div>
+                                    <label className="text-sm font-bold text-white block">Modo de Menú Interactivo</label>
+                                    <p className="text-xs text-slate-400">Usa "Encuestas" para dar botones clicables (Más confiable).</p>
+                                </div>
+                                <button
+                                    onClick={() => setLocalConfig(prev => ({ ...prev, usePolls: !prev.usePolls }))}
+                                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${localConfig.usePolls ? 'bg-green-500/20 text-green-400 border border-green-500/50' : 'bg-white/5 text-slate-400 border border-white/10'}`}
+                                >
+                                    {localConfig.usePolls ? '✅ Encuestas (Polls) Activadas' : '📄 Solo Texto Classico'}
+                                </button>
+                            </div>
+
+                            {/* Init Message Config */}
+                            <div className="space-y-2 bg-accent-magenta/5 p-4 rounded-xl border border-accent-magenta/20">
+                                <label className="text-sm font-bold text-accent-magenta uppercase tracking-wider block mb-2">Saludo / Menú Principal</label>
+                                <p className="text-xs text-slate-400 mb-2">Este mensaje se envía al iniciar el modo botones y cuando el usuario escribe "0".</p>
+                                <textarea
+                                    rows={5}
+                                    value={localConfig.menuMessage || ''}
+                                    onChange={(e) => setLocalConfig({ ...localConfig, menuMessage: e.target.value })}
+                                    className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
+                                    placeholder="Hola, selecciona una opción:\n1. Ventas\n2. Soporte..."
+                                />
+                            </div>
+
+                            <div className="flex justify-between items-center mb-4 border-b border-white/10 pb-4 pt-4">
+                                <h3 className="text-xl font-bold text-white">Opciones del Menú</h3>
                                 <button
                                     onClick={handleAddOption}
                                     className="btn-primary text-xs py-2 px-3 flex items-center gap-2"
@@ -275,36 +305,68 @@ const RealAdminPanel = () => {
                                 </button>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-6 max-h-[600px] overflow-y-auto pr-2">
-                                {Object.keys(localConfig.buttonResponses || {}).sort((a, b) => parseInt(a) - parseInt(b)).map((opt) => (
-                                    <div key={opt} className="space-y-2 relative group bg-white/5 p-4 rounded-xl border border-white/5 hover:border-white/10 transition-all">
-                                        <div className="flex justify-between items-center mb-2">
-                                            <label className="text-sm font-bold text-accent-magenta uppercase tracking-wider">Opción {opt}</label>
+                            <div className="grid grid-cols-1 gap-6 max-h-[400px] overflow-y-auto pr-2">
+                                {/* Option 0 (Read Only Info) */}
+                                <div className="space-y-2 relative group bg-white/5 p-4 rounded-xl border border-white/5 opacity-75">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-bold text-slate-400 uppercase tracking-wider">Opción 0 (Reservada)</label>
+                                    </div>
+                                    <div className="text-xs text-slate-500 italic bg-black/20 p-3 rounded-lg border border-white/5">
+                                        Volver al Saludo/Menú Principal (Configurada automáticamente por el sistema)
+                                    </div>
+                                </div>
+
+                                {Object.keys(localConfig.buttonResponses || {}).map((opt, idx) => (
+                                    <div key={idx} className="space-y-3 relative group bg-white/5 p-4 rounded-xl border border-white/5 hover:border-white/10 transition-all">
+                                        <div className="flex justify-between items-center gap-4">
+                                            {/* Key/Label Editor */}
+                                            <div className="flex-1">
+                                                <label className="text-[10px] text-accent-magenta uppercase tracking-wider font-bold mb-1 block">
+                                                    Texto del Botón / Opción
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={opt}
+                                                    onChange={(e) => {
+                                                        const newKey = e.target.value;
+                                                        if (!newKey) return;
+                                                        const newResponses = { ...localConfig.buttonResponses };
+                                                        const content = newResponses[opt];
+                                                        delete newResponses[opt];
+                                                        newResponses[newKey] = content;
+                                                        setLocalConfig({ ...localConfig, buttonResponses: newResponses });
+                                                    }}
+                                                    className="w-full bg-black/40 border border-white/10 rounded px-3 py-2 text-white text-sm focus:border-accent-magenta/50 outline-none font-bold"
+                                                    placeholder="Ej: 1, o '🤖 Ventas'"
+                                                />
+                                            </div>
+
                                             <button
                                                 onClick={() => handleDeleteOption(opt)}
-                                                className="text-slate-500 hover:text-red-400 transition-colors p-1 flex items-center gap-1 text-xs"
+                                                className="text-slate-500 hover:text-red-400 transition-colors p-2 bg-black/20 rounded hover:bg-black/40"
                                                 title="Eliminar opción"
                                             >
-                                                <Trash2 size={14} /> Eliminar
+                                                <Trash2 size={16} />
                                             </button>
                                         </div>
-                                        <textarea
-                                            rows={3}
-                                            value={localConfig.buttonResponses?.[opt] || ''}
-                                            onChange={(e) => setLocalConfig({
-                                                ...localConfig,
-                                                buttonResponses: { ...localConfig.buttonResponses, [opt]: e.target.value }
-                                            })}
-                                            className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
-                                            placeholder={`Respuesta automática para la opción ${opt}...`}
-                                        />
+
+                                        <div>
+                                            <label className="text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-1 block">
+                                                Respuesta del Bot
+                                            </label>
+                                            <textarea
+                                                rows={3}
+                                                value={localConfig.buttonResponses?.[opt] || ''}
+                                                onChange={(e) => setLocalConfig({
+                                                    ...localConfig,
+                                                    buttonResponses: { ...localConfig.buttonResponses, [opt]: e.target.value }
+                                                })}
+                                                className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accent-magenta/50 resize-none text-sm"
+                                                placeholder={`Respuesta automática cuando el usuario elija "${opt}"...`}
+                                            />
+                                        </div>
                                     </div>
                                 ))}
-                                {Object.keys(localConfig.buttonResponses || {}).length === 0 && (
-                                    <div className="text-center p-8 border border-dashed border-white/10 rounded-xl text-slate-500">
-                                        No hay opciones configuradas. Agrega una para empezar.
-                                    </div>
-                                )}
                             </div>
                         </div>
                     )}
