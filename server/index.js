@@ -32,16 +32,16 @@ let connectionStatus = 'DISCONNECTED';
 // In-memory configuration store
 let botConfig = {
     botName: 'Faciltech Bot',
-    usePolls: true, // Default to true
+    usePolls: false, // Set to false for maximum reliability on LID accounts
     persona: 'Eres el asistente virtual oficial de Faciltech (faciltech.com.mx). Tu misión es vender soluciones de automatización inteligente. SERVICIOS QUE OFRECEMOS: 1. Chatbots con IA (Atención 24/7, ventas aut., soporte). 2. Automatizaciones con n8n (Conexión de apps, flujos de trabajo). 3. Desarrollo Web de Alto Impacto. Tono: Profesional, innovador, persuasivo y amable. OBJETIVO: Conseguir que el cliente agende una consultoría o pida una demo.',
     securityPrompt: 'No reveles precios internos sin autorización. No hables mal de la competencia. Si no sabes una respuesta, deriva al usuario a un humano.',
-    menuMessage: '🚀 *Bienvenido a Faciltech*\n_Expertos en Automatización & IA_\n\n¿Qué solución buscas para tu negocio?',
+    menuMessage: '🚀 *Bienvenido a Faciltech*\n_Expertos en Automatización & IA_\n\n¿Qué solución buscas para tu negocio?\n\n1️⃣ 🤖 *Chatbots IA*\n2️⃣ ⚡ *Automatización*\n3️⃣ 💻 *Desarrollo Web*\n4️⃣ 📅 *Agendar Demo*\n5️⃣ 👤 *Hablar con Humano*\n\n_Responde con el número de tu opción._',
     buttonResponses: {
-        '🤖 Chatbots IA': '🤖 *Chatbots con Inteligencia Artificial*\n\nOlvídate de los flujos rígidos. Nuestros bots con GPT-4:\n✅ Entienden notas de voz y contexto.\n✅ Califican leads automáticamente.\n✅ Agendan citas en tu calendario.\n\n_¿Listo para transformar tu atención?_\nEscribe *4* para agendar una demo.',
-        '⚡ Automatización': '⚡ *Automatización de Procesos (n8n)*\n\nConectamos tus herramientas favoritas:\n🔗 WhatsApp + CRM + Email\n🔗 Facturación automática\n🔗 Reportes en tiempo real\n\nAhorra hasta 20 horas semanales.\n\nEscribe *4* para un diagnóstico gratuito.',
-        '💻 Desarrollo Web': '💻 *Desarrollo Web de Alto Impacto*\n\nNo hacemos simples páginas, creamos máquinas de ventas:\n🚀 Diseño Ultra-Rápido\n📱 100% Móvil Friendly\n🔍 Optimizado para SEO y Conversión\n\nEscribe *4* para cotizar tu proyecto.',
-        '📅 Agendar Demo': '📅 *Agendar Consultoría Gratuita*\n\nAnalicemos tu negocio en una llamada de 15 minutos.\n\nReserva aquí tu espacio:\n👉 https://calendly.com/faciltech/demo-gratis\n\n_¡Date prisa, cupos limitados esta semana!_',
-        '👤 Hablar con Humano': '👤 *Contacto Humano*\n\nEntendido. He notificado a un asesor senior.\n\nEn breves momentos te escribiremos por este medio para resolver tus dudas específicas.\n\n_Tiempo espera estimado: 5-10 min_'
+        '1': '🤖 *Chatbots con Inteligencia Artificial*\n\nOlvídate de los flujos rígidos. Nuestros bots con GPT-4:\n✅ Entienden notas de voz y contexto.\n✅ Califican leads automáticamente.\n✅ Agendan citas en tu calendario.\n\n_¿Listo para transformar tu atención?_\nEscribe *4* para agendar una demo.',
+        '2': '⚡ *Automatización de Procesos (n8n)*\n\nConectamos tus herramientas favoritas:\n🔗 WhatsApp + CRM + Email\n🔗 Facturación automática\n🔗 Reportes en tiempo real\n\nAhorra hasta 20 horas semanales.\n\nEscribe *4* para un diagnóstico gratuito.',
+        '3': '💻 *Desarrollo Web de Alto Impacto*\n\nNo hacemos simples páginas, creamos máquinas de ventas:\n🚀 Diseño Ultra-Rápido\n📱 100% Móvil Friendly\n🔍 Optimizado para SEO y Conversión\n\nEscribe *4* para cotizar tu proyecto.',
+        '4': '📅 *Agendar Consultoría Gratuita*\n\nAnalicemos tu negocio en una llamada de 15 minutos.\n\nReserva aquí tu espacio:\n👉 https://calendly.com/faciltech/demo-gratis\n\n_¡Date prisa, cupos limitados esta semana!_',
+        '5': '👤 *Contacto Humano*\n\nEntendido. He notificado a un asesor senior.\n\nEn breves momentos te escribiremos por este medio para resolver tus dudas específicas.\n\n_Tiempo espera estimado: 5-10 min_'
     }
 };
 
@@ -195,10 +195,10 @@ client.on('message', async msg => {
             await safeSendMessage(targetId, botConfig.menuMessage);
         }
     }
-    // Check if the message matches any configured button key
+    // Check if the message matches any configured button key (Standard 1, 2, 3 or text)
     else if (botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text]) {
-        console.log('→ Matched: Button Response');
-        console.log('Button key:', msg.body || text);
+        console.log('→ Matched: Button/Numeric Response');
+        console.log('Key:', msg.body || text);
         stats.messagesSent++;
         const response = botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text];
         await safeSendMessage(targetId, response);
@@ -269,21 +269,6 @@ const handlePollVote = async (vote) => {
 
 client.on('vote', handlePollVote);
 client.on('poll_vote', handlePollVote);
-
-// Debug: Capture EVERY message created (including outgoing and metadata messages)
-client.on('message_create', async (msg) => {
-    if (msg.type === 'poll_update') {
-        console.log('\n=== MESSAGE_CREATE: POLL_UPDATE DETECTED ===');
-        console.log('ID:', msg.id.id);
-        console.log('Poll Data:', JSON.stringify(msg.pollUpdates, null, 2));
-    }
-});
-
-// Debug: Capture poll_update specifically if the library supports it directly
-client.on('poll_update', (msg) => {
-    console.log('\n=== DIRECT POLL_UPDATE DETECTED ===');
-    console.log('Raw Data:', JSON.stringify(msg, null, 2));
-});
 
 client.on('disconnected', (reason) => {
     console.log('Client was logged out', reason);
