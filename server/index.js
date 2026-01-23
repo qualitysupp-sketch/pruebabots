@@ -97,17 +97,10 @@ client.on('message', async msg => {
     }
 
     // --- LÓGICA DE RESPUESTAS DINÁMICA (Modo Botones) ---
-    else if (text === '1' && botConfig.buttonResponses['1']) {
+    // Check if the message matches any configured button key
+    else if (botConfig.buttonResponses[text]) {
         stats.messagesSent++;
-        await client.sendMessage(msg.from, botConfig.buttonResponses['1']);
-    }
-    else if (text === '2' && botConfig.buttonResponses['2']) {
-        stats.messagesSent++;
-        await client.sendMessage(msg.from, botConfig.buttonResponses['2']);
-    }
-    else if (text === '3' && botConfig.buttonResponses['3']) {
-        stats.messagesSent++;
-        await client.sendMessage(msg.from, botConfig.buttonResponses['3']);
+        await client.sendMessage(msg.from, botConfig.buttonResponses[text]);
     }
 
     // Default response for other messages (optional, keep silent or generic for now)
