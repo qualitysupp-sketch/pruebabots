@@ -112,6 +112,7 @@ const safeSendMessage = async (chatId, content) => {
         });
         if (err.message && err.message.includes('markedUnread')) {
             console.warn('Ignored markedUnread error (message may have sent)');
+            return null; // Treat as success
         } else {
             console.error('CRITICAL: Message failed to send:', err.message);
             throw err;
@@ -132,6 +133,7 @@ const safeReply = async (msg, content) => {
         });
         if (err.message && err.message.includes('markedUnread')) {
             console.warn('Ignored markedUnread error (reply may have sent)');
+            return null; // Treat as success
         } else {
             console.error('CRITICAL: Reply failed to send:', err.message);
             throw err;
