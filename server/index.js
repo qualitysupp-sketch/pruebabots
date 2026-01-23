@@ -67,6 +67,10 @@ const client = new Client({
             '--disable-gpu'
         ],
         headless: true
+    },
+    webVersionCache: {
+        type: 'remote',
+        remotePath: 'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.2412.54.html'
     }
 });
 
@@ -93,47 +97,46 @@ client.on('auth_failure', msg => {
     connectionStatus = 'DISCONNECTED';
 });
 
-// Helper functions to handle markedUnread error
+// Helper functions to handle markedUnread and @lid errors
 const safeSendMessage = async (chatId, content) => {
-    try {
-        console.log('Attempting to send message to:', chatId);
-
-        const result = await client.sendMessage(chatId, content);
-        console.log('Message sent successfully!');
-        return result;
-    } catch (err) {
-        console.error('Send error details:', {
-            message: err.message,
-            stack: err.stack?.substring(0, 200)
-        });
-        if (err.message && err.message.includes('markedUnread')) {
-            console.warn('Ignored markedUnread error (message may have sent)');
-            return null; // Treat as success
-        } else {
-            console.error('CRITICAL: Message failed to send:', err.message);
-            throw err;
-        }
+    // Determine the normalized ID (@c.us) and the original ID
+    const originalId = chatId;
+    let normalizedId = chatId;
+    if (chatId.includes('@lid')) {
+        normalizedId = chatId.replace('@lid', '@c.us');
     }
-};
 
-const safeReply = async (msg, content) => {
     try {
-        console.log('Attempting to reply to message from:', msg.from);
-        const result = await msg.reply(content);
-        console.log('Reply sent successfully!');
+        console.log(`Attempt 1: Sending to normalized ID: ${normalizedId}`);
+        const result = await client.sendMessage(normalizedId, content);
+        console.log('✅ Message delivered to normalized ID!');
         return result;
     } catch (err) {
-        console.error('Reply error details:', {
-            message: err.message,
-            stack: err.stack?.substring(0, 200)
-        });
-        if (err.message && err.message.includes('markedUnread')) {
-            console.warn('Ignored markedUnread error (reply may have sent)');
-            return null; // Treat as success
-        } else {
-            console.error('CRITICAL: Reply failed to send:', err.message);
-            throw err;
+        // If normalization fails with "No LID", try the original ID
+        if (err.message && (err.message.includes('No LID') || err.message.includes('not found'))) {
+            console.warn(`⚠️ Normalized ID failed (${err.message}). Retrying with original ID: ${originalId}`);
+            try {
+                const result = await client.sendMessage(originalId, content);
+                console.log('✅ Message delivered to original ID!');
+                return result;
+            } catch (retryErr) {
+                if (retryErr.message && retryErr.message.includes('markedUnread')) {
+                    console.warn('⚠️ Ignored markedUnread error on retry (message likely sent)');
+                    return null;
+                }
+                console.error('❌ Final attempt failed:', retryErr.message);
+                throw retryErr;
+            }
         }
+
+        // If it's just the markedUnread error, it's a success
+        if (err.message && err.message.includes('markedUnread')) {
+            console.warn('⚠️ Ignored markedUnread error on first attempt (message likely sent)');
+            return null;
+        }
+
+        console.error('❌ CRITICAL: Message failed to send:', err.message);
+        throw err;
     }
 };
 
@@ -144,12 +147,8 @@ client.on('message', async msg => {
     console.log('Body:', msg.body);
     console.log('Type:', msg.type);
 
-    // Normalize chatId: Replace @lid with @c.us for reliable delivery
-    let chatId = msg.from;
-    if (chatId.includes('@lid')) {
-        chatId = chatId.replace('@lid', '@c.us');
-        console.log('🔄 Normalized target ID to:', chatId);
-    }
+    // We pass the raw ID to safeSendMessage, which handles @lid -> @c.us normalization and fallback
+    const targetId = msg.from;
 
     stats.messagesReceived++;
     const text = msg.body.toLowerCase();
@@ -158,7 +157,7 @@ client.on('message', async msg => {
     if (msg.body.includes('Hola, quiero probar el Modo IA')) {
         console.log('→ Matched: AI Demo Mode');
         stats.messagesSent++;
-        await safeSendMessage(chatId, `🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
+        await safeSendMessage(targetId, `🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
     }
     // Mode: Buttons Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
@@ -167,10 +166,10 @@ client.on('message', async msg => {
         if (botConfig.usePolls) {
             console.log('→ Using Polls');
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-            await safeSendMessage(chatId, poll);
+            await safeSendMessage(targetId, poll);
         } else {
             console.log('→ Using Text Menu');
-            await safeSendMessage(chatId, botConfig.menuMessage);
+            await safeSendMessage(targetId, botConfig.menuMessage);
         }
     }
     // Mode: Hybrid Demo
@@ -179,9 +178,9 @@ client.on('message', async msg => {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll('¿Qué prefieres?', ['Ver Menú', 'Escribir a la IA']);
-            await safeSendMessage(chatId, poll);
+            await safeSendMessage(targetId, poll);
         } else {
-            await safeSendMessage(chatId, '🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
+            await safeSendMessage(targetId, '🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
         }
     }
 
@@ -192,9 +191,9 @@ client.on('message', async msg => {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-            await safeSendMessage(chatId, poll);
+            await safeSendMessage(targetId, poll);
         } else {
-            await safeSendMessage(chatId, botConfig.menuMessage);
+            await safeSendMessage(targetId, botConfig.menuMessage);
         }
     }
     // Check if the message matches any configured button key
@@ -203,7 +202,7 @@ client.on('message', async msg => {
         console.log('Button key:', msg.body || text);
         stats.messagesSent++;
         const response = botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text];
-        await safeSendMessage(chatId, response);
+        await safeSendMessage(targetId, response);
     }
     // OpenAI Integration
     else {
@@ -224,7 +223,7 @@ client.on('message', async msg => {
             const reply = completion.choices[0].message.content;
             console.log('→ OpenAI response received:', reply.substring(0, 50) + '...');
             stats.messagesSent++;
-            await safeSendMessage(chatId, reply);
+            await safeSendMessage(targetId, reply);
         } catch (error) {
             console.error('❌ OpenAI Error:', error.message);
             console.error('Full error:', error);
