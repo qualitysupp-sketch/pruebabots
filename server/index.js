@@ -93,6 +93,31 @@ client.on('auth_failure', msg => {
     connectionStatus = 'DISCONNECTED';
 });
 
+// Helper functions to handle markedUnread error
+const safeSendMessage = async (chatId, content) => {
+    try {
+        await client.sendMessage(chatId, content);
+    } catch (err) {
+        if (err.message && err.message.includes('markedUnread')) {
+            console.warn('Ignored markedUnread error (message sent)');
+        } else {
+            throw err;
+        }
+    }
+};
+
+const safeReply = async (msg, content) => {
+    try {
+        await msg.reply(content);
+    } catch (err) {
+        if (err.message && err.message.includes('markedUnread')) {
+            console.warn('Ignored markedUnread error (reply sent)');
+        } else {
+            throw err;
+        }
+    }
+};
+
 // Demo Message Handler
 client.on('message', async msg => {
     stats.messagesReceived++;
@@ -101,16 +126,16 @@ client.on('message', async msg => {
     // Mode: AI Demo
     if (msg.body.includes('Hola, quiero probar el Modo IA')) {
         stats.messagesSent++;
-        await msg.reply(`🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
+        await safeReply(msg, `🤖 *Modo IA Activado*\n\nHola, soy ${botConfig.botName}. ${botConfig.persona.split('.')[0]}.\n\n_Intenta preguntarme: "¿Qué servicios ofrecen?"_`);
     }
     // Mode: Buttons Demo
     else if (msg.body.includes('Hola, quiero probar el Modo Botones')) {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-            await client.sendMessage(msg.from, poll);
+            await safeSendMessage(msg.from, poll);
         } else {
-            await client.sendMessage(msg.from, botConfig.menuMessage);
+            await safeSendMessage(msg.from, botConfig.menuMessage);
         }
     }
     // Mode: Hybrid Demo
@@ -118,9 +143,9 @@ client.on('message', async msg => {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll('¿Qué prefieres?', ['Ver Menú', 'Escribir a la IA']);
-            await client.sendMessage(msg.from, poll);
+            await safeSendMessage(msg.from, poll);
         } else {
-            await msg.reply('🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
+            await safeReply(msg, '🔀 *Modo Híbrido Activado*\n\n1️⃣ Ver Menú\n0️⃣ Escribir mi duda a la IA');
         }
     }
 
@@ -130,22 +155,37 @@ client.on('message', async msg => {
         stats.messagesSent++;
         if (botConfig.usePolls) {
             const poll = new Poll(botConfig.menuMessage, Object.keys(botConfig.buttonResponses));
-            await client.sendMessage(msg.from, poll);
+            await safeSendMessage(msg.from, poll);
         } else {
-            await client.sendMessage(msg.from, botConfig.menuMessage);
+            await safeSendMessage(msg.from, botConfig.menuMessage);
         }
     }
     // Check if the message matches any configured button key
-    // Support partial match for Poll responses (which match exact keys) and fallback to case-insensitive text check
     else if (botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text]) {
         stats.messagesSent++;
         const response = botConfig.buttonResponses[msg.body] || botConfig.buttonResponses[text];
-        await client.sendMessage(msg.from, response);
+        await safeSendMessage(msg.from, response);
     }
-
-    // Default response for other messages (optional, keep silent or generic for now)
-    else if (text === 'ping') {
-        await msg.reply('pong');
+    // OpenAI Integration
+    else {
+        try {
+            if (!process.env.OPENAI_API_KEY) {
+                console.warn('No OPENAI_API_KEY found');
+                return;
+            }
+            const completion = await openai.chat.completions.create({
+                messages: [
+                    { role: "system", content: `${botConfig.persona}\n\nSEGURIDAD:\n${botConfig.securityPrompt}` },
+                    { role: "user", content: msg.body }
+                ],
+                model: "gpt-3.5-turbo"
+            });
+            const reply = completion.choices[0].message.content;
+            stats.messagesSent++;
+            await safeReply(msg, reply);
+        } catch (error) {
+            console.error('OpenAI Error:', error);
+        }
     }
 });
 
